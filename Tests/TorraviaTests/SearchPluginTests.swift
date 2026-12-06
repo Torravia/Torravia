@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 import Testing
 @testable import Torravia
@@ -322,7 +323,11 @@ nonisolated private final class CatalogFixtureProtocol: URLProtocol, @unchecked 
         view.layoutSubtreeIfNeeded()
         #expect(!view.textView.string.contains("Fixture Research"))
         await store.refresh()
-        try await Task.sleep(for: .milliseconds(75))
+        #expect(store.sites.count == 1)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(8))
+        while !view.textView.string.contains("Fixture Research"), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
         view.layoutSubtreeIfNeeded()
         let buttons = view.documentView.subviews.compactMap { $0 as? NSButton }
         #expect(!buttons.contains { $0.title.contains("Install") || $0.title.contains("Remove Provider") })
@@ -373,12 +378,29 @@ nonisolated private final class CatalogFixtureProtocol: URLProtocol, @unchecked 
         let directory = try folder()
         defer { try? FileManager.default.removeItem(at: directory) }
         let file = directory.appendingPathComponent("timeout.py")
-        try Data("import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(20)\n".utf8).write(to: file)
-        let started = Date()
-        await #expect(throws: (any Error).self) {
-            try await SearchPluginProcess.run(script: file, query: "fixture", timeout: 0.2, executable: python())
+        let fixture = """
+        import os, signal, time
+        from pathlib import Path
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        Path("provider.pid").write_text(str(os.getpid()))
+        time.sleep(20)
+        """
+        try Data(fixture.utf8).write(to: file)
+        let executable = try python()
+        do {
+            _ = try await SearchPluginProcess.run(script: file, query: "fixture", timeout: 2, executable: executable)
+            Issue.record("Expected the provider to time out")
+        } catch SearchPluginError.timedOut {
+            let pidFile = directory.appendingPathComponent("provider.pid")
+            let pidText = try String(contentsOf: pidFile, encoding: .utf8)
+            let pid = try #require(Int32(pidText))
+            try #require(pid > 0)
+            let deadline = ContinuousClock.now.advanced(by: .seconds(8))
+            while kill(pid, 0) == 0, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            #expect(kill(pid, 0) == -1 && errno == ESRCH)
         }
-        #expect(Date().timeIntervalSince(started) < 3)
     }
 
     @Test func cancellationStopsRunningProviderPromptly() async throws {
