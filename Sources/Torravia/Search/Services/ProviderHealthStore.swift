@@ -68,12 +68,18 @@ final class ProviderHealthStore: ObservableObject {
     @Published private(set) var lastCheckedAt: Date?
 
     private var checkTask: Task<Void, Never>?
+    private var catalogObservation: AnyCancellable?
     private var searchObservationVersions: [TorrentSearchSite: Int] = [:]
     private var searchObservationVersion = 0
 
     init() {
         providerLinks = Self.defaultLinks()
         links = providerLinks
+        catalogObservation = SearchPluginStore.shared.changes.sink { [weak self] in
+            guard let self else { return }
+            let current = Set(TorrentSearchSite.availableSites.filter { $0.plugin?.isApproved ?? true })
+            self.states = self.states.filter { current.contains($0.key) }
+        }
     }
 
     func status(for site: TorrentSearchSite) -> ProviderHealthState {
@@ -81,11 +87,11 @@ final class ProviderHealthStore: ObservableObject {
     }
 
     func link(for site: TorrentSearchSite) -> URL? {
-        sourceLinks[site] ?? providerLinks[site]
+        sourceLinks[site] ?? providerLinks[site] ?? site.homepageURL
     }
 
     func providerLink(for site: TorrentSearchSite) -> URL? {
-        providerLinks[site]
+        providerLinks[site] ?? site.homepageURL
     }
 
     func sourceLink(for site: TorrentSearchSite) -> URL? {
@@ -99,53 +105,45 @@ final class ProviderHealthStore: ObservableObject {
     /// A completed search is stronger evidence than an earlier availability
     /// probe. Keep Settings in sync even when only one provider fails.
     func recordSearchOutcome(providerName: String, error: Error?) {
-        guard let site = TorrentSearchSite.defaultOrder.first(where: { $0.displayName == providerName }) else { return }
+        guard let site = TorrentSearchSite.availableSites.first(where: { $0.displayName == providerName }) else { return }
         searchObservationVersion += 1
         searchObservationVersions[site] = searchObservationVersion
         states[site] = error.map { Self.failureState(for: $0) } ?? .online
     }
 
-    func checkAll() {
+    func checkAll(refreshCatalog: Bool = false) {
         checkTask?.cancel()
-
-        let sites = TorrentSearchSite.defaultOrder
-        states = Dictionary(uniqueKeysWithValues: sites.map { ($0, ProviderHealthState.checking) })
-        let fallbackLinks = Self.defaultLinks()
-        providerLinks = fallbackLinks
-        sourceLinks = [:]
-        proxyDirectoryLinks = [:]
-        links = fallbackLinks
         isChecking = true
         lastCheckedAt = nil
-
-        let configuration = SearchProvider.sessionConfiguration(mode: .balanced)
-        let session = URLSession(configuration: configuration)
-
-        let observationVersionsAtStart = searchObservationVersions
         checkTask = Task { [weak self] in
+            await SearchPluginStore.shared.refresh(force: refreshCatalog)
+            guard !Task.isCancelled, let self else { return }
+            let sites = TorrentSearchSite.availableSites.filter { $0.plugin == nil || SearchPreferencesStore.shared.isEnabled($0) }
+            self.states = Dictionary(uniqueKeysWithValues: sites.map { ($0, ProviderHealthState.checking) })
+            let fallbackLinks = Self.defaultLinks()
+            self.providerLinks = fallbackLinks
+            self.sourceLinks = [:]
+            self.proxyDirectoryLinks = [:]
+            self.links = fallbackLinks
+            let session = URLSession(configuration: SearchProvider.sessionConfiguration(mode: .balanced))
+            let observationVersionsAtStart = self.searchObservationVersions
             let results = await Self.checkSites(sites, session: session)
             session.invalidateAndCancel()
             guard !Task.isCancelled else { return }
-            guard let self else { return }
             for (site, result) in results where self.searchObservationVersions[site] == observationVersionsAtStart[site] {
                 self.states[site] = result.state
             }
             let resolvedLinks = results.reduce(into: [TorrentSearchSite: URL]()) { links, entry in
-                if let url = entry.value.url {
-                    links[entry.key] = Self.canonicalBaseURL(url)
-                }
+                if let url = entry.value.url { links[entry.key] = Self.canonicalBaseURL(url) }
             }
             self.providerLinks = fallbackLinks
             self.sourceLinks = resolvedLinks
             self.proxyDirectoryLinks = results.reduce(into: [:]) { links, entry in
                 if let url = entry.value.proxyDirectoryURL { links[entry.key] = url }
             }
-            self.links = resolvedLinks.reduce(into: fallbackLinks) { links, entry in
-                links[entry.key] = entry.value
-            }
+            self.links = resolvedLinks.reduce(into: fallbackLinks) { links, entry in links[entry.key] = entry.value }
             self.isChecking = false
             self.lastCheckedAt = Date()
-            SearchPreferencesStore.shared.selectFirstOnlineSpanishProvider(from: self.states)
         }
     }
 
@@ -154,7 +152,7 @@ final class ProviderHealthStore: ObservableObject {
     }
 
     private static func defaultLinks() -> [TorrentSearchSite: URL] {
-        Dictionary(uniqueKeysWithValues: TorrentSearchSite.defaultOrder.compactMap { site in
+        Dictionary(uniqueKeysWithValues: TorrentSearchSite.availableSites.compactMap { site in
             guard let url = defaultLink(for: site) else { return nil }
             return (site, canonicalBaseURL(url))
         })
@@ -206,6 +204,14 @@ final class ProviderHealthStore: ObservableObject {
         session: URLSession,
         context: (any ProviderRequestContext)? = nil
     ) async -> (state: ProviderHealthState, url: URL?, proxyDirectoryURL: URL?) {
+        if let plugin = site.plugin {
+            guard plugin.isApproved else { return (.unknown, site.homepageURL, nil) }
+            // Disabled external providers are never executed by background checks.
+            do {
+                try await SearchProvider.checkAvailability(for: site, session: session, context: context)
+                return (.online, site.homepageURL, nil)
+            } catch { return (failureState(for: error), nil, nil) }
+        }
         let observer = ProviderSearchEndpointObserver(site: site)
         // Give each provider its own observer and cookie session so concurrent
         // mirror lookups cannot mix up the resolved source URLs.

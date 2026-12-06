@@ -77,143 +77,68 @@ final class SearchPreferencesStore: ObservableObject {
         static let enabledSites = "public.search.preferences.enabledSites"
         static let sortOrder = "public.search.preferences.sortOrder"
         static let schemaVersion = "public.search.preferences.schemaVersion"
-        static let automaticSpanishSite = "public.search.preferences.automaticSpanishSite"
     }
 
-    private static let spanishSites: Set<TorrentSearchSite> = []
+    let pluginStore: SearchPluginStore
+    @Published private(set) var providerRevision = 0
+    private var pluginObservation: AnyCancellable?
+    var availableSites: [TorrentSearchSite] { TorrentSearchSite.defaultOrder + pluginStore.sites }
 
-    private static let defaultSpanishEnabled: Set<TorrentSearchSite> = []
-
-    private var applyingAutomaticSpanishSelection = false
-
-    init(userDefaults: UserDefaults = .standard) {
+    init(userDefaults: UserDefaults = .standard, pluginStore: SearchPluginStore? = nil) {
         self.defaults = userDefaults
-        if let stored = defaults.array(forKey: Keys.enabledSites) as? [String] {
-            let mappedSet = Set(stored.compactMap(TorrentSearchSite.init(rawValue:)))
-            if mappedSet.isEmpty {
-                self.enabledSites = TorrentSearchSite.defaultEnabled
-            } else {
-                let knownSites = Set(TorrentSearchSite.defaultOrder)
-                self.enabledSites = mappedSet.intersection(knownSites)
-            }
-        } else {
-            self.enabledSites = TorrentSearchSite.defaultEnabled
+        let pluginStore = pluginStore ?? .shared
+        self.pluginStore = pluginStore
+        let sites = TorrentSearchSite.defaultOrder + pluginStore.sites
+        if let stored = defaults.stringArray(forKey: Keys.enabledSites) {
+            let selected = Set(sites.filter { stored.contains($0.rawValue) && ($0.plugin?.isApproved ?? true) })
+            self.enabledSites = selected.isEmpty ? TorrentSearchSite.defaultEnabled : selected
+        } else { self.enabledSites = TorrentSearchSite.defaultEnabled }
+        self.sortOrder = defaults.string(forKey: Keys.sortOrder).flatMap(SearchResultsSortOrder.init(rawValue:)) ?? .seeders
+        persistEnabledSites()
+        defaults.set(Self.currentSchemaVersion, forKey: Keys.schemaVersion)
+        pluginObservation = pluginStore.changes.sink { [weak self] _ in
+            self?.reconcileInstalledProviders()
         }
-        if let storedOrder = defaults.string(forKey: Keys.sortOrder),
-           let order = SearchResultsSortOrder(rawValue: storedOrder) {
-            self.sortOrder = order
-        } else {
-            self.sortOrder = .seeders
-        }
-        applyMigrationsIfNeeded()
     }
 
-    func isEnabled(_ site: TorrentSearchSite) -> Bool {
-        enabledSites.contains(site)
-    }
+    func isEnabled(_ site: TorrentSearchSite) -> Bool { enabledSites.contains(site) }
 
     func set(_ site: TorrentSearchSite, enabled: Bool) {
         var updated = enabledSites
         if enabled {
-            updated.insert(site)
-        } else if updated.count > 1 {
-            updated.remove(site)
+            guard let current = availableSites.first(where: { $0 == site }), current.plugin?.isApproved ?? true else { return }
+            updated.update(with: current)
         }
-        if updated != enabledSites {
-            if Self.spanishSites.contains(site) && !applyingAutomaticSpanishSelection {
-                defaults.removeObject(forKey: Keys.automaticSpanishSite)
-            }
-            enabledSites = updated
-        }
+        else if updated.count > 1 { updated.remove(site) }
+        if updated != enabledSites { enabledSites = updated }
     }
 
-    func enableAllSites() {
-        let allSites = Set(TorrentSearchSite.defaultOrder)
-        if enabledSites != allSites {
-            defaults.removeObject(forKey: Keys.automaticSpanishSite)
-            enabledSites = allSites
-        }
-    }
+    func enableAllSites() { enabledSites = Set(availableSites.filter { $0.plugin?.isApproved ?? true }) }
 
     func keepOnlyOneSiteEnabled() {
-        let retainedSite = TorrentSearchSite.defaultOrder.first(where: enabledSites.contains)
-            ?? TorrentSearchSite.defaultOrder.first
-
-        guard let retainedSite else {
-            defaults.removeObject(forKey: Keys.automaticSpanishSite)
-            enabledSites = TorrentSearchSite.defaultEnabled
-            return
-        }
-
-        let reducedSites: Set<TorrentSearchSite> = [retainedSite]
-        if enabledSites != reducedSites {
-            defaults.removeObject(forKey: Keys.automaticSpanishSite)
-            enabledSites = reducedSites
-        }
+        let retained = availableSites.first(where: enabledSites.contains) ?? .academicTorrents
+        enabledSites = [retained]
     }
 
-    func resetToDefaults() {
-        if enabledSites != TorrentSearchSite.defaultEnabled {
-            defaults.removeObject(forKey: Keys.automaticSpanishSite)
-            enabledSites = TorrentSearchSite.defaultEnabled
-        }
-    }
+    func resetToDefaults() { enabledSites = TorrentSearchSite.defaultEnabled }
 
-    /// Selects the first reachable Spanish provider while preserving an
-    /// explicit user selection. The automatic choice is remembered so it can
-    /// be refreshed on the next launch if the site's availability changes.
-    func selectFirstOnlineSpanishProvider(
-        from statuses: [TorrentSearchSite: ProviderHealthState]
-    ) {
-        let currentSpanish = enabledSites.intersection(Self.spanishSites)
-        let previousAutomatic = defaults.string(forKey: Keys.automaticSpanishSite)
-            .flatMap(TorrentSearchSite.init(rawValue:))
-        let isEligibleForAutomaticUpdate = currentSpanish == Self.defaultSpanishEnabled
-            || (previousAutomatic != nil && currentSpanish == [previousAutomatic!])
+    // Compatibility with older settings callers; no locale-selected providers ship.
+    func selectFirstOnlineSpanishProvider(from statuses: [TorrentSearchSite: ProviderHealthState]) {}
 
-        guard isEligibleForAutomaticUpdate,
-              let firstOnline = Self.orderedSpanishSites.first(where: {
-                  if case .online = statuses[$0] { return true }
-                  return false
-              }) else {
-            return
-        }
+    var areAllSitesEnabled: Bool { enabledSites.count == availableSites.count }
+    var canReduceToSingleSite: Bool { enabledSites.count > 1 }
 
-        var updated = enabledSites.subtracting(Self.spanishSites)
-        updated.insert(firstOnline)
-        applyingAutomaticSpanishSelection = true
-        defer { applyingAutomaticSpanishSelection = false }
-        if updated != enabledSites {
-            enabledSites = updated
-        }
-        defaults.set(firstOnline.rawValue, forKey: Keys.automaticSpanishSite)
-    }
-
-    private static let orderedSpanishSites: [TorrentSearchSite] = []
-
-    var areAllSitesEnabled: Bool {
-        enabledSites.count == TorrentSearchSite.defaultOrder.count
-    }
-
-    var canReduceToSingleSite: Bool {
-        enabledSites.count > 1
-    }
-
-    private func applyMigrationsIfNeeded() {
-        enabledSites = enabledSites.intersection(Set(TorrentSearchSite.defaultOrder))
+    /// Resolve fresh descriptors after replacements and prune removed providers.
+    func reconcileInstalledProviders() {
+        let identifiers = Set(enabledSites.map(\.rawValue))
+        enabledSites = Set(availableSites.filter { identifiers.contains($0.rawValue) && ($0.plugin?.isApproved ?? true) })
         if enabledSites.isEmpty { enabledSites = TorrentSearchSite.defaultEnabled }
-        persistEnabledSites()
-        defaults.set(Self.currentSchemaVersion, forKey: Keys.schemaVersion)
+        providerRevision += 1
     }
 
     private func persistEnabledSites() {
-        let identifiers = enabledSites
-            .sorted { $0.displayName < $1.displayName }
-            .map { $0.rawValue }
-        defaults.set(identifiers, forKey: Keys.enabledSites)
+        defaults.set(enabledSites.map(\.rawValue).sorted(), forKey: Keys.enabledSites)
     }
 
-    private func persistSortOrder() {
-        defaults.set(sortOrder.rawValue, forKey: Keys.sortOrder)
-    }
+    private func persistSortOrder() { defaults.set(sortOrder.rawValue, forKey: Keys.sortOrder) }
 }

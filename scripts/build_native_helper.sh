@@ -157,9 +157,13 @@ sign_file() {
   if [[ "${CODE_SIGNING_ALLOWED:-NO}" == "YES" ]]; then
     identity="${EXPANDED_CODE_SIGN_IDENTITY:--}"
   fi
-  # Always ad-hoc sign nested artifacts. Without a signature, macOS can kill
-  # the helper even when the surrounding app is intentionally unsigned.
-  /usr/bin/codesign --force --sign "${identity}" --timestamp=none "${file}"
+  # The helper needs a signature for local builds and the same hardened
+  # runtime setting as the app when Xcode exports a Developer ID archive.
+  if [[ "${ENABLE_HARDENED_RUNTIME:-NO}" == "YES" ]]; then
+    /usr/bin/codesign --force --sign "${identity}" --timestamp=none --options runtime "${file}"
+  else
+    /usr/bin/codesign --force --sign "${identity}" --timestamp=none "${file}"
+  fi
 }
 
 sign_file "${FRAMEWORKS_DIR}/${LIBCRYPTO_BASENAME}"

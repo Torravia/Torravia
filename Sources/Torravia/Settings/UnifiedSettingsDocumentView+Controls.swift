@@ -51,8 +51,10 @@ extension UnifiedSettingsDocumentView {
         }
 
         addItem("Select All", enabled: !searchPreferences.areAllSitesEnabled) { [weak self] in
-            self?.searchPreferences.enableAllSites()
-            self?.refreshAfterAction()
+            guard let self else { return }
+            CommunityProviderActivationPanel.enableAll(preferences: self.searchPreferences, parent: self.window) { [weak self] in
+                self?.refreshAfterAction()
+            }
         }
         addItem("Keep One Enabled", enabled: searchPreferences.canReduceToSingleSite) { [weak self] in
             self?.searchPreferences.keepOnlyOneSiteEnabled()
