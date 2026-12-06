@@ -1,11 +1,17 @@
 # Torravia
 
-Torravia is a native macOS torrent client with integrated Academic Torrents
-search. Browse research datasets, open torrent files and magnet links, download
-with libtorrent, and seed files you already have.
+Torravia is a native macOS torrent client with search providers you choose.
+Academic Torrents is the only bundled provider. Enable community-maintained
+providers from the separate catalog, open torrent files and magnet links, download with libtorrent,
+and seed files you already have.
 
 Requires macOS 14 or newer. The native engine supports Apple silicon and Intel.
 Windows support is not available yet.
+
+## Install for macOS
+
+[Download Torravia.dmg](https://github.com/Torravia/Torravia/releases/latest/download/Torravia.dmg),
+open the disk image, and drag Torravia to Applications.
 
 ## Build and run
 
@@ -51,14 +57,29 @@ explicit `--all-architectures` argument.
 
 ## Features
 
-- Academic Torrents dataset search, source links, and availability checks.
+- Academic Torrents search included; optional community catalog providers, source links, and availability checks.
 - Torrent files, magnets, download queues, pause/resume, and bandwidth controls.
 - Torrent creation, existing-file seeding, and configurable seeding limits.
 - RSS rules and authenticated local browser control, with optional HTTPS.
 
-Search contacts Academic Torrents. Torrent transfer can contact trackers, peers,
-and DHT nodes. Opening a torrent or magnet uses its supplied metadata and trackers.
+Search contacts Academic Torrents and the community providers you enable.
+External providers run Python code and can make their own network requests. Torrent
+transfer can contact trackers, peers, and DHT nodes. Opening a torrent or magnet uses its supplied metadata and trackers.
 Browser control is disabled until enabled in Settings; Torravia must remain running.
+
+## Community search providers
+
+In **Settings → Search**, providers published in the separate
+[Torravia-Providers](https://github.com/Torravia/Torravia-Providers) repository
+automatically appear as disabled entries. Use the existing switches to enable them.
+The client discovers metadata at startup and every six hours; **Refresh** checks now.
+Enabling a community provider asks for approval and retrieves its hash-pinned code.
+Python 3 is required only for community providers. There are no file/URL import controls.
+
+Only Academic Torrents ships with the app and starts enabled. Changed community code
+requires renewed approval; unavailable catalogs retain the last valid cache. Provider
+contributions and publishing happen outside client releases. See the
+[provider guide](docs/search-providers.md) for usage and implementation details.
 
 ## Project layout
 

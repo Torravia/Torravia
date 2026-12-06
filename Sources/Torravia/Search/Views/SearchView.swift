@@ -32,6 +32,7 @@ struct SearchView: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var activeSearchID: UUID?
     @State private var searchProvider: SearchProvider?
+    @State private var providerRevision = -1
     @State private var providerSites: Set<TorrentSearchSite> = []
     @FocusState private var isSearchFieldFocused: Bool
 
@@ -376,7 +377,7 @@ struct SearchView: View {
 
     private var searchDisclaimerMessage: String {
         let enabled = searchPreferences.enabledSites
-        let enabledSites = TorrentSearchSite.defaultOrder
+        let enabledSites = searchPreferences.availableSites
             .filter { enabled.isEmpty || enabled.contains($0) }
         let displayNames = enabledSites.map(\.displayName)
         let maxShown = 4
@@ -389,7 +390,7 @@ struct SearchView: View {
             listed = "\(truncated), +\(remaining) more"
         }
         let summary = displayNames.isEmpty ? "no enabled sites" : listed
-        return "Results come from public indexes (\(summary)). Verify legality before downloading."
+        return "Results come from your enabled providers (\(summary)). Verify legality before downloading."
     }
 
     private var emptyState: some View {
@@ -426,9 +427,10 @@ struct SearchView: View {
 
         // Keep connections warm between searches. Recreate providers when
         // the user changes which websites are enabled.
-        if searchProvider == nil || providerSites != enabledSites {
+        if searchProvider == nil || providerSites != enabledSites || providerRevision != searchPreferences.providerRevision {
             searchProvider = SearchProvider(mode: .balanced, enabledSites: enabledSites)
             providerSites = enabledSites
+            providerRevision = searchPreferences.providerRevision
         }
         guard let provider = searchProvider else { return }
         let searchID = UUID()

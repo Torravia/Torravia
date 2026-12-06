@@ -30,8 +30,7 @@ struct SearchProvider: TorrentSearchProviding {
         // add the refreshed list later if the download is genuinely stalled.
         let trackers: [String] = []
         let requestedSites = enabledSites ?? TorrentSearchSite.defaultEnabled
-        let providerList = TorrentSearchSite.defaultOrder
-            .filter { requestedSites.contains($0) }
+        let providerList = requestedSites.sorted { $0.rawValue < $1.rawValue }
             .compactMap { $0.namedProvider(session: session, trackers: trackers) }
         self.providers = providerList
         self.maxResults = maxResults ?? tuning.maxResults

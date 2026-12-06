@@ -489,7 +489,7 @@ struct SeedingSettingsView: View {
             }
 
             if category == .search {
-            Section("Search websites") {
+            Section("Search providers") {
                 actionsBar()
                 providerHealthSummary
 
@@ -551,7 +551,7 @@ struct SeedingSettingsView: View {
     private func actionsBar() -> some View {
         HStack(spacing: 12) {
             Button("Select All") {
-                searchPreferences.enableAllSites()
+                CommunityProviderActivationPanel.enableAll(preferences: searchPreferences, parent: nil)
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.primary)
@@ -581,7 +581,7 @@ struct SeedingSettingsView: View {
 
     @ViewBuilder
     private var providerHealthSummary: some View {
-        let statuses = TorrentSearchSite.defaultOrder.map { providerHealth.status(for: $0) }
+        let statuses = searchPreferences.availableSites.filter { searchPreferences.isEnabled($0) }.map { providerHealth.status(for: $0) }
         let onlineCount = statuses.filter(\.isOnline).count
         let offlineCount = statuses.filter {
             $0.detail != nil
@@ -604,7 +604,7 @@ struct SeedingSettingsView: View {
             Spacer(minLength: 8)
 
             Button {
-                providerHealth.checkAll()
+                providerHealth.checkAll(refreshCatalog: true)
             } label: {
                 Image(systemName: "arrow.clockwise")
             }
@@ -624,7 +624,7 @@ struct SeedingSettingsView: View {
         let providerURL = providerHealth.link(for: site).map(providerBaseURL(from:))
         let binding = Binding(
             get: { searchPreferences.isEnabled(site) },
-            set: { isOn in searchPreferences.set(site, enabled: isOn) }
+            set: { isOn in CommunityProviderActivationPanel.set(site, enabled: isOn, preferences: searchPreferences, parent: nil) }
         )
 
         HStack(alignment: .center, spacing: 16) {
@@ -700,7 +700,7 @@ struct SeedingSettingsView: View {
     }
 
     private func orderedGeneralSites() -> [TorrentSearchSite] {
-        let baseOrder = TorrentSearchSite.defaultOrder.filter { !spanishSites.contains($0) }
+        let baseOrder = searchPreferences.availableSites.filter { !spanishSites.contains($0) }
         let indices = Dictionary(uniqueKeysWithValues: baseOrder.enumerated().map { ($1, $0) })
         let enabled = searchPreferences.enabledSites
 

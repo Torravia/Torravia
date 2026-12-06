@@ -1,19 +1,19 @@
 {
-  "version": "2.1.2",
-  "upstream_tag": "v2.1.2",
-  "release_url": "https://github.com/arvidn/libtorrent/releases/tag/v2.1.2",
-  "published_at": "2026-09-25T08:38:14Z",
-  "updated_at": "2026-10-07T01:25:13.698592+00:00",
+  "version": "2.1.3",
+  "upstream_tag": "v2.1.3",
+  "release_url": "https://github.com/arvidn/libtorrent/releases/tag/v2.1.3",
+  "published_at": "2026-11-23T18:25:49Z",
+  "updated_at": "2026-12-06T19:42:29.055300+00:00",
   "source": "verified upstream source archive",
-  "source_sha256": "sha256:3362546d9cd71b9e49ee6cac7d3f1f914ce9cdb217c86b63d5b22cbed0334dbc",
+  "source_sha256": "sha256:de05681acc564651211b4351af7d633a7a225587f0604611d657729dec299ae6",
   "abi_version": 2,
   "deployment_target": "14.0",
   "architectures": [
     "arm64",
     "x86_64"
   ],
-  "dylib_sha256": "7266b0bec18af87c258648c37aa18147c2bdcecddc71fe96bebb14f57b2ac620",
-  "boost_package": "1.92.0",
+  "dylib_sha256": "56e77e3a821fdcaacb5ef3dc302f31507db6a92dbfa3ccc667500c2d9cb69c9f",
+  "boost_package": "1.92.0_1",
   "boost_manifest_sha256": "ddfd9954e9ac75b57cfc004345d567aba16b72cd0404fd532e9e8e5057424360",
   "boost_version_header_sha256": "cf992d9d2c4f2294b69d8819e334927644a48b978bfea3c525e3f9c6dbc7cb9f",
   "openssl_dylib_sha256": {

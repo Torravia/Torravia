@@ -3,7 +3,7 @@ import AppKit
 
 extension UnifiedSettingsDocumentView {
     func buildSearch(_ storage: NSMutableAttributedString) {
-        let states = TorrentSearchSite.defaultOrder.map { providerHealth.status(for: $0) }
+        let states = searchPreferences.availableSites.filter { searchPreferences.isEnabled($0) }.map { providerHealth.status(for: $0) }
         let online = states.filter(\.isOnline).count
         let offline = states.filter { $0.detail != nil }.count
 
@@ -29,7 +29,7 @@ extension UnifiedSettingsDocumentView {
         ]))
         let summaryRange = NSRange(location: summaryStart, length: storage.length - summaryStart)
         let refresh = button("Refresh") { [weak providerHealth] in
-            providerHealth?.checkAll()
+            providerHealth?.checkAll(refreshCatalog: true)
         }
         refresh.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
         refresh.imagePosition = .imageLeading
@@ -69,10 +69,9 @@ extension UnifiedSettingsDocumentView {
             .paragraphStyle: columnsStyle
         ]))
 
+        if let error = searchPreferences.pluginStore.loadError { append(error, style: .caption, to: storage) }
         append("GENERAL", style: .caption, to: storage)
-        for site in orderedSites(spanish: false) {
-            providerRow(site, storage: storage)
-        }
+        for site in orderedSites(spanish: false) { providerRow(site, storage: storage) }
         let spanishSites = orderedSites(spanish: true)
         if !spanishSites.isEmpty {
             append("SPANISH", style: .caption, to: storage)
@@ -97,12 +96,16 @@ extension UnifiedSettingsDocumentView {
             links = []
         }
         let layout = appendProviderText(site, links: links, health: health, to: storage)
-        if let id = providerSelectionIDs[site] { selectionSections[id] = layout.range }
+        let id = providerSelectionIDs[site] ?? UUID()
+        providerSelectionIDs[site] = id
+        selectionSections[id] = layout.range
 
         let onlyEnabled = searchPreferences.enabledSites.count == 1 && searchPreferences.isEnabled(site)
         let control = switchControl(site.displayName, isOn: searchPreferences.isEnabled(site)) { [weak self] value in
-            self?.searchPreferences.set(site, enabled: value)
-            self?.refreshAfterAction()
+            guard let self else { return }
+            CommunityProviderActivationPanel.set(site, enabled: value, preferences: self.searchPreferences, parent: self.window) { [weak self] in
+                self?.refreshAfterAction()
+            }
         }
         control.controlSize = .mini
         control.isEnabled = !onlyEnabled
@@ -192,7 +195,7 @@ extension UnifiedSettingsDocumentView {
 
     private func orderedSites(spanish: Bool) -> [TorrentSearchSite] {
         let spanishSites = Set(TorrentSearchSite.spanishSites)
-        return TorrentSearchSite.defaultOrder.filter { spanish ? spanishSites.contains($0) : !spanishSites.contains($0) }
+        return searchPreferences.availableSites.filter { spanish ? spanishSites.contains($0) : !spanishSites.contains($0) }
     }
 }
 

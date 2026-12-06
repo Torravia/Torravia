@@ -66,7 +66,7 @@ final class UnifiedSettingsDocumentView: NSView, NSTextFieldDelegate, NSTextView
     let textView = SelectableSettingsTextView()
     private var placements: [Placement] = []
     var selectionSections: [UUID: NSRange] = [:]
-    let providerSelectionIDs = Dictionary(uniqueKeysWithValues: TorrentSearchSite.defaultOrder.map { ($0, UUID()) })
+    var providerSelectionIDs: [TorrentSearchSite: UUID] = [:]
     var targets: [ActionTarget] = []
     var fields: [String: NSTextField] = [:]
     var editors: [String: NSTextView] = [:]
@@ -179,6 +179,10 @@ final class UnifiedSettingsDocumentView: NSView, NSTextFieldDelegate, NSTextView
                 .store(in: &cancellables)
         }
         guard category == .search else { return }
+        searchPreferences.$providerRevision.dropFirst().receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.refreshAfterAction() }.store(in: &cancellables)
+        searchPreferences.$enabledSites.dropFirst().receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.refreshAfterAction() }.store(in: &cancellables)
         providerHealth.$states
             .dropFirst()
             .receive(on: RunLoop.main)
