@@ -24,7 +24,8 @@ jobs:
       - name: Dependency updater tests
         run: python3 Tests/NativeTorrentHelper/DependencyUpdaterTests.py
       - name: Public app tests
-        run: xcodebuild test -project Torravia.xcodeproj -scheme Torravia -destination 'platform=macOS' -derivedDataPath .build/DerivedData
+        # The hosted runner can starve concurrent localhost integration tests.
+        run: xcodebuild test -project Torravia.xcodeproj -scheme Torravia -destination 'platform=macOS' -derivedDataPath .build/DerivedData -parallel-testing-enabled NO
       - name: Build universal release
         run: xcodebuild build -project Torravia.xcodeproj -scheme Torravia -configuration Release -destination 'platform=macOS' -derivedDataPath .build/DerivedData
       - name: Verify signatures and local transfers
