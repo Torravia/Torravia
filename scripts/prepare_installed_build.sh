@@ -3,6 +3,9 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 python3 "$ROOT_DIR/scripts/update_libtorrent.py" --refresh
+if [[ "${ACTION:-}" == "install" && "${DSTROOT:-/Applications}" != "/Applications" ]]; then
+  exit 0
+fi
 STATE_DIR="$ROOT_DIR/.build/installed-product"
 CONFIGURATION_FILE="$STATE_DIR/configuration"
 APP_PATH="/Applications/Torravia.app"

@@ -4,18 +4,58 @@
 //
 //
 
+import Combine
 import SwiftUI
 #if os(macOS)
 import AppKit
 #endif
 
+@MainActor
+final class AppNavigationState: ObservableObject {
+    enum Tab: Hashable {
+        case search
+        case transfers
+    }
+
+    @Published var selectedTab: Tab = .search
+}
+
+#if os(macOS)
+@MainActor
+final class TorraviaAppDelegate: NSObject, NSApplicationDelegate {
+    private var openHandler: (([URL]) -> Void)?
+    private var pendingURLs: [URL] = []
+
+    func connect(handler: @escaping ([URL]) -> Void) {
+        openHandler = handler
+        guard !pendingURLs.isEmpty else { return }
+        let queued = pendingURLs
+        pendingURLs.removeAll()
+        handler(queued)
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        if let openHandler {
+            openHandler(urls)
+        } else {
+            pendingURLs.append(contentsOf: urls)
+        }
+    }
+}
+#endif
+
 struct TorraviaApp: App {
+#if os(macOS)
+    @NSApplicationDelegateAdaptor(TorraviaAppDelegate.self) private var appDelegate
+#endif
     @StateObject private var seedingPreferences: SeedingPreferencesStore
     @StateObject private var downloadsVM: DownloadsViewModel
     @StateObject private var searchPreferences: SearchPreferencesStore
     @StateObject private var downloadLocation: DownloadLocationStore
     @StateObject private var automation: DownloadAutomationStore
     @StateObject private var providerHealth: ProviderHealthStore
+    @StateObject private var navigation = AppNavigationState()
 
     init() {
         let preferences = SeedingPreferencesStore.shared
@@ -32,6 +72,30 @@ struct TorraviaApp: App {
         _providerHealth = StateObject(wrappedValue: healthStore)
     }
 
+    private func handleIncomingURLs(_ urls: [URL]) {
+        let validURLs = urls.filter { url in
+            if url.isFileURL {
+                return url.pathExtension.lowercased() == "torrent"
+            }
+            return url.scheme?.lowercased() == "magnet"
+        }
+        guard !validURLs.isEmpty else { return }
+
+        navigation.selectedTab = .transfers
+#if os(macOS)
+        NSApp.activate(ignoringOtherApps: true)
+#endif
+        Task { @MainActor in
+            for url in validURLs {
+                if url.isFileURL {
+                    _ = await downloadsVM.addTorrentFile(at: url)
+                } else if url.scheme?.lowercased() == "magnet" {
+                    _ = downloadsVM.addMagnetLink(url.absoluteString)
+                }
+            }
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -41,6 +105,21 @@ struct TorraviaApp: App {
                 .environmentObject(downloadLocation)
                 .environmentObject(automation)
                 .environmentObject(providerHealth)
+                .environmentObject(navigation)
+                .onAppear {
+#if os(macOS)
+                    appDelegate.connect { urls in
+                        handleIncomingURLs(urls)
+                    }
+#endif
+                }
+#if os(macOS)
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+#else
+                .onOpenURL { url in
+                    handleIncomingURLs([url])
+                }
+#endif
                 .task {
                     providerHealth.checkAll()
                 }

@@ -15,9 +15,10 @@ struct ContentView: View {
     @EnvironmentObject private var searchPreferences: SearchPreferencesStore
     @EnvironmentObject private var downloadLocation: DownloadLocationStore
     @EnvironmentObject private var automation: DownloadAutomationStore
+    @EnvironmentObject private var navigation: AppNavigationState
     @Environment(\.openWindow) private var openWindow
     var body: some View {
-        TabView {
+        TabView(selection: $navigation.selectedTab) {
             NavigationStack {
                 SearchView()
                     .navigationTitle("Search")
@@ -27,6 +28,7 @@ struct ContentView: View {
                     }
 #endif
             }
+            .tag(AppNavigationState.Tab.search)
             .tabItem {
                 Label("Search", systemImage: "magnifyingglass")
                     .textSelection(.disabled)
@@ -45,6 +47,7 @@ struct ContentView: View {
                     }
 #endif
             }
+            .tag(AppNavigationState.Tab.transfers)
             .tabItem {
 #if os(macOS)
                 Image(nsImage: transfersTabImage(count: downloadsVM.downloadingCount))
@@ -264,6 +267,7 @@ private func transfersTabImage(count: Int) -> NSImage {
         .environmentObject(SearchPreferencesStore.shared)
         .environmentObject(DownloadLocationStore.shared)
         .environmentObject(DownloadAutomationStore.shared)
+        .environmentObject(AppNavigationState())
         .environmentObject(DownloadsViewModel(preferences: SeedingPreferencesStore.shared,
                                               downloadLocation: DownloadLocationStore.shared))
 }
