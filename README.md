@@ -1,6 +1,6 @@
 # Torravia
 
-Torravia is a native macOS torrent client with search providers you choose.
+[Torravia](https://torravia.com/) is a native macOS torrent client with search providers you choose.
 Academic Torrents is the only bundled provider. Enable community-maintained
 providers from the separate catalog, open torrent files and magnet links, download with libtorrent,
 and seed files you already have.
