@@ -65,7 +65,14 @@ In **Settings → Search**, providers published in the separate [Torravia-Provid
 
 Only Academic Torrents ships with the app and starts enabled. Provider contributions and publishing happen outside client releases — see the [provider guide](docs/search-providers.md) for usage and implementation details.
 
-## Build and run
+## Building from source
+
+Most users should install the prebuilt [macOS `.dmg` release](https://github.com/Torravia/Torravia/releases/latest/download/Torravia.dmg) above. Expand below for local build and validation instructions.
+
+<details>
+<summary><strong>Build, run, and validate from source</strong></summary>
+
+### Build and run
 
 Clone the public source:
 
@@ -84,7 +91,7 @@ The build installs and launches `/Applications/Torravia.app`. Quit the app befor
 
 Matching universal `libtorrent`/OpenSSL libraries and Boost headers are bundled. The build checks the latest stable `libtorrent` release (network access required). If dependencies need updating, install CMake and Boost (`brew install cmake boost`) and follow `scripts/update_libtorrent.py` diagnostics.
 
-## Validate
+### Validate
 
 ```sh
 python3 scripts/update_libtorrent.py --refresh
@@ -94,6 +101,8 @@ python3 Tests/NativeTorrentHelper/UniversalCompatibilityTests.py
 ```
 
 Native compatibility checks verify the bundle signature, universal slices, local transfers against piece hashes, tracker behavior, and resume state. They run on the host's native architecture by default. Test on physical Apple silicon and Intel Macs for both architectures; Rosetta is optional and requires an explicit `--all-architectures` argument.
+
+</details>
 
 ## Project layout
 
