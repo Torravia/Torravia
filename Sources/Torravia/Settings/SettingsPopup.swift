@@ -35,7 +35,7 @@ struct NativeSettingsWindow: View {
                 .tag(category)
             }
         }
-        .frame(width: 600, height: selection == .general ? 360 : 560)
+        .frame(width: 600, height: selection == .general ? 480 : 560)
         .textSelection(.disabled)
         .overlay {
             SettingsSelectionWindowBridge()

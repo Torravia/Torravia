@@ -83,6 +83,8 @@ final class UnifiedSettingsDocumentView: NSView, NSTextFieldDelegate, NSTextView
     var rssSequential = false
     var rssMatchAll = false
     var rssQueuePriority = 0
+    var defaultAppError: String?
+    var isUpdatingDefaultApp = false
     private var cancellables: Set<AnyCancellable> = []
 
     init(
@@ -158,6 +160,12 @@ final class UnifiedSettingsDocumentView: NSView, NSTextFieldDelegate, NSTextView
     }
 
     private func observeModelChanges() {
+        if category == .general {
+            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+                .receive(on: RunLoop.main)
+                .sink { [weak self] _ in self?.refreshAfterAction() }
+                .store(in: &cancellables)
+        }
         if category == .transfers {
             preferences.$bandwidthSchedule.dropFirst()
                 .debounce(for: .milliseconds(200), scheduler: RunLoop.main)

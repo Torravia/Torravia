@@ -18,6 +18,39 @@ extension UnifiedSettingsDocumentView {
         }
         reset.isEnabled = downloadLocation.locationURL != nil
         place(reset, at: buttons, x: 368, width: 160)
+
+        heading("Default app", to: storage)
+        let defaultAppStatus = DefaultTorrentAppManager.currentStatus()
+        append(defaultAppStatus.summaryText, style: .secondary, to: storage)
+        if let defaultAppError {
+            append(defaultAppError, style: .caption, to: storage)
+        }
+        let defaultAppButtons = blankLines(2, to: storage)
+        let setDefault = button(isUpdatingDefaultApp ? "Updating…" : "Set as Default App") { [weak self] in
+            self?.setTorraviaAsDefaultApp()
+        }
+        setDefault.isEnabled = !defaultAppStatus.isDefaultForAll && !isUpdatingDefaultApp
+        place(setDefault, at: defaultAppButtons, x: 20, width: 170)
+        append("Handles magnet: links from your browser and .torrent files opened from Finder.", style: .caption, to: storage)
+    }
+
+    func setTorraviaAsDefaultApp() {
+        guard !isUpdatingDefaultApp else { return }
+        isUpdatingDefaultApp = true
+        defaultAppError = nil
+        refreshAfterAction()
+
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                _ = try await DefaultTorrentAppManager.setAsDefault()
+                self.defaultAppError = nil
+            } catch {
+                self.defaultAppError = "Could not set Torravia as default app: \(error.localizedDescription)"
+            }
+            self.isUpdatingDefaultApp = false
+            self.refreshAfterAction()
+        }
     }
 
     func buildAutomation(_ storage: NSMutableAttributedString) {
