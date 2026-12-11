@@ -8,6 +8,13 @@ PROJECT_PATH="${PROJECT_PATH:-$SCRIPT_DIR/Torravia.xcodeproj}"
 SCHEME="${SCHEME:-Torravia}"
 CONFIGURATION="${CONFIGURATION:-Debug}"
 DESTINATION="${DESTINATION:-platform=macOS}"
+if [[ "$CONFIGURATION" == Release && -z "${DERIVED_DATA_PATH:-}" ]]; then
+  RELEASE_BUILD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/torravia-release.XXXXXX")"
+  trap 'rm -rf "$RELEASE_BUILD_DIR"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  DERIVED_DATA_PATH="$RELEASE_BUILD_DIR/DerivedData"
+fi
 DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-$SCRIPT_DIR/.build/DerivedData}"
 INSTALL_DIR="/Applications"
 
