@@ -55,6 +55,7 @@ struct TorraviaApp: App {
     @StateObject private var downloadLocation: DownloadLocationStore
     @StateObject private var automation: DownloadAutomationStore
     @StateObject private var providerHealth: ProviderHealthStore
+    @StateObject private var appUpdater: AppUpdater
     @StateObject private var navigation = AppNavigationState()
 
     init() {
@@ -63,13 +64,19 @@ struct TorraviaApp: App {
         let location = DownloadLocationStore.shared
         let automationStore = DownloadAutomationStore.shared
         let healthStore = ProviderHealthStore.shared
+        let downloads = DownloadsViewModel(preferences: preferences,
+                                           downloadLocation: location)
+        let updater = AppUpdater()
+        updater.onPrepareForRelaunch = { [weak downloads] in
+            await downloads?.shutdownServices()
+        }
         _seedingPreferences = StateObject(wrappedValue: preferences)
-        _downloadsVM = StateObject(wrappedValue: DownloadsViewModel(preferences: preferences,
-                                                                    downloadLocation: location))
+        _downloadsVM = StateObject(wrappedValue: downloads)
         _searchPreferences = StateObject(wrappedValue: searchPrefs)
         _downloadLocation = StateObject(wrappedValue: location)
         _automation = StateObject(wrappedValue: automationStore)
         _providerHealth = StateObject(wrappedValue: healthStore)
+        _appUpdater = StateObject(wrappedValue: updater)
     }
 
     private func handleIncomingURLs(_ urls: [URL]) {
@@ -105,6 +112,7 @@ struct TorraviaApp: App {
                 .environmentObject(downloadLocation)
                 .environmentObject(automation)
                 .environmentObject(providerHealth)
+                .environmentObject(appUpdater)
                 .environmentObject(navigation)
                 .onAppear {
 #if os(macOS)
@@ -128,7 +136,10 @@ struct TorraviaApp: App {
                 .textSelection(.enabled)
         }
         .defaultSize(width: 800, height: 620)
-        .commands { TorrentCreationCommands() }
+        .commands {
+            AppUpdateCommands(updater: appUpdater)
+            TorrentCreationCommands()
+        }
 
         Window("Create Torrent", id: "torrent-creator") {
             TorrentCreatorView().environmentObject(downloadsVM)
@@ -154,6 +165,7 @@ struct TorraviaApp: App {
                 .environmentObject(downloadLocation)
                 .environmentObject(automation)
                 .environmentObject(providerHealth)
+                .environmentObject(appUpdater)
         }
         .windowResizability(.contentSize)
 #endif

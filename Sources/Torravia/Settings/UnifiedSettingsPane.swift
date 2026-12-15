@@ -10,6 +10,7 @@ struct UnifiedSettingsPane: NSViewRepresentable {
     let downloadsVM: DownloadsViewModel
     let automation: DownloadAutomationStore
     let providerHealth: ProviderHealthStore
+    let appUpdater: AppUpdater
 
     func makeNSView(context: Context) -> UnifiedSettingsDocumentView {
         UnifiedSettingsDocumentView(
@@ -19,7 +20,8 @@ struct UnifiedSettingsPane: NSViewRepresentable {
             downloadLocation: downloadLocation,
             downloadsVM: downloadsVM,
             automation: automation,
-            providerHealth: providerHealth
+            providerHealth: providerHealth,
+            appUpdater: appUpdater
         )
     }
 

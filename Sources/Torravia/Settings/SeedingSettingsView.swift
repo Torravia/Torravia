@@ -48,6 +48,7 @@ struct SeedingSettingsView: View {
     @EnvironmentObject private var downloadsVM: DownloadsViewModel
     @EnvironmentObject private var automation: DownloadAutomationStore
     @EnvironmentObject private var providerHealth: ProviderHealthStore
+    @EnvironmentObject private var appUpdater: AppUpdater
     @State private var newRSSFeed = ""
     @State private var newRSSInclude = ""
     @State private var newRSSExclude = ""
@@ -118,6 +119,28 @@ struct SeedingSettingsView: View {
                 }
                 .settingsRowAppearance()
                 .accessibilityElement(children: .contain)
+            }
+
+            if appUpdater.isSupported {
+                Section("Updates") {
+                    Toggle("Automatically check for updates", isOn: $appUpdater.automaticallyChecksForUpdates)
+                        .toggleStyle(.switch)
+                        .settingsRowAppearance()
+                    HStack {
+                        Text(appUpdater.statusDescription)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                        Button("Check for Updates…") {
+                            appUpdater.checkForUpdates()
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.primary)
+                        .foregroundColor(.primary)
+                        .disabled(!appUpdater.canCheckForUpdates)
+                    }
+                    .settingsRowAppearance()
+                }
             }
             }
 

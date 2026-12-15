@@ -82,5 +82,13 @@
             </dict>
         </dict>
     </dict>
+    <key>SUFeedURL</key>
+    <string>https://github.com/Torravia/Torravia/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>tua+fvZT6hU1skbUg+fm9yMguIcb7us232h1NIfi078=</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUEnableInstallerLauncherService</key>
+    <true/>
 </dict>
 </plist>

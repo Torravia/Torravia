@@ -32,6 +32,20 @@ extension UnifiedSettingsDocumentView {
         setDefault.isEnabled = !defaultAppStatus.isDefaultForAll && !isUpdatingDefaultApp
         place(setDefault, at: defaultAppButtons, x: 20, width: 170)
         append("Handles magnet: links from your browser and .torrent files opened from Finder.", style: .caption, to: storage)
+
+        if appUpdater.isSupported {
+            heading("Updates", to: storage)
+            switchRow("Automatically check for updates", isOn: appUpdater.automaticallyChecksForUpdates, to: storage) { [weak appUpdater] in
+                appUpdater?.automaticallyChecksForUpdates = $0
+            }
+            append(appUpdater.statusDescription, style: .secondary, to: storage)
+            let updateButtons = blankLines(2, to: storage)
+            let checkNow = button("Check for Updates…") { [weak appUpdater] in
+                appUpdater?.checkForUpdates()
+            }
+            checkNow.isEnabled = appUpdater.canCheckForUpdates
+            place(checkNow, at: updateButtons, x: 20, width: 170)
+        }
     }
 
     func setTorraviaAsDefaultApp() {

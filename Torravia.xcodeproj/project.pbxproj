@@ -62,6 +62,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A81000000000000000000003,
+				A81000000000000000000006 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -208,6 +209,7 @@
 			name = Torravia;
 			packageProductDependencies = (
 				A81000000000000000000002,
+				A81000000000000000000005 /* Sparkle */,
 			);
 			productName = Torravia;
 			productReference = 2ED62DB32E876195004ADC13 /* Torravia.app */;
@@ -265,7 +267,10 @@
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 2ED62DB42E876195004ADC13 /* Products */;
-			packageReferences = (A81000000000000000000001,);
+			packageReferences = (
+				A81000000000000000000001,
+				A81000000000000000000004 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -439,6 +444,23 @@
 		A81000000000000000000001 = { isa = XCLocalSwiftPackageReference; relativePath = "Packages/TorraviaSearch"; };
 		A81000000000000000000002 = { isa = XCSwiftPackageProductDependency; package = A81000000000000000000001; productName = TorraviaSearchCore; };
 		A81000000000000000000003 = { isa = PBXBuildFile; productRef = A81000000000000000000002; };
+		A81000000000000000000004 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.9.0;
+			};
+		};
+		A81000000000000000000005 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A81000000000000000000004 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+		A81000000000000000000006 /* Sparkle in Frameworks */ = {
+			isa = PBXBuildFile;
+			productRef = A81000000000000000000005 /* Sparkle */;
+		};
 	};
 	rootObject = 2ED62DAB2E876195004ADC13 /* Project object */;
 }

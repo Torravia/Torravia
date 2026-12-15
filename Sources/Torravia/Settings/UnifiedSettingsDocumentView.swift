@@ -60,6 +60,7 @@ final class UnifiedSettingsDocumentView: NSView, NSTextFieldDelegate, NSTextView
     let downloadsVM: DownloadsViewModel
     let automation: DownloadAutomationStore
     let providerHealth: ProviderHealthStore
+    let appUpdater: AppUpdater
 
     private let scrollView = NSScrollView()
     let documentView = FlippedSettingsDocumentView()
@@ -94,7 +95,8 @@ final class UnifiedSettingsDocumentView: NSView, NSTextFieldDelegate, NSTextView
         downloadLocation: DownloadLocationStore,
         downloadsVM: DownloadsViewModel,
         automation: DownloadAutomationStore,
-        providerHealth: ProviderHealthStore
+        providerHealth: ProviderHealthStore,
+        appUpdater: AppUpdater? = nil
     ) {
         self.category = category
         self.preferences = preferences
@@ -103,6 +105,7 @@ final class UnifiedSettingsDocumentView: NSView, NSTextFieldDelegate, NSTextView
         self.downloadsVM = downloadsVM
         self.automation = automation
         self.providerHealth = providerHealth
+        self.appUpdater = appUpdater ?? AppUpdater(startUpdater: false)
         super.init(frame: .zero)
         configureView()
         observeModelChanges()
@@ -165,6 +168,20 @@ final class UnifiedSettingsDocumentView: NSView, NSTextFieldDelegate, NSTextView
                 .receive(on: RunLoop.main)
                 .sink { [weak self] _ in self?.refreshAfterAction() }
                 .store(in: &cancellables)
+            if appUpdater.isSupported {
+                appUpdater.$canCheckForUpdates.dropFirst()
+                    .receive(on: RunLoop.main)
+                    .sink { [weak self] _ in self?.refreshAfterAction() }
+                    .store(in: &cancellables)
+                appUpdater.$automaticallyChecksForUpdates.dropFirst()
+                    .receive(on: RunLoop.main)
+                    .sink { [weak self] _ in self?.refreshAfterAction() }
+                    .store(in: &cancellables)
+                appUpdater.$lastCheckedAt.dropFirst()
+                    .receive(on: RunLoop.main)
+                    .sink { [weak self] _ in self?.refreshAfterAction() }
+                    .store(in: &cancellables)
+            }
         }
         if category == .transfers {
             preferences.$bandwidthSchedule.dropFirst()

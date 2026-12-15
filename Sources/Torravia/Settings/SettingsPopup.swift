@@ -17,6 +17,7 @@ struct NativeSettingsWindow: View {
     @EnvironmentObject private var downloadsVM: DownloadsViewModel
     @EnvironmentObject private var automation: DownloadAutomationStore
     @EnvironmentObject private var providerHealth: ProviderHealthStore
+    @EnvironmentObject private var appUpdater: AppUpdater
 
     var body: some View {
         TabView(selection: $selection) {
@@ -28,14 +29,15 @@ struct NativeSettingsWindow: View {
                     downloadLocation: downloadLocation,
                     downloadsVM: downloadsVM,
                     automation: automation,
-                    providerHealth: providerHealth
+                    providerHealth: providerHealth,
+                    appUpdater: appUpdater
                 )
                 .id(category)
                 .tabItem { Label(category.title, systemImage: category.systemImage) }
                 .tag(category)
             }
         }
-        .frame(width: 600, height: selection == .general ? 480 : 560)
+        .frame(width: 600, height: selection == .general ? (appUpdater.isSupported ? 560 : 480) : 560)
         .textSelection(.disabled)
         .overlay {
             SettingsSelectionWindowBridge()
