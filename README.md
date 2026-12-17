@@ -119,4 +119,4 @@ The public project has no private package dependency. Optional private extension
 
 Public Torravia source is MIT licensed. See [LICENSE](LICENSE), [third-party notices](THIRD_PARTY_NOTICES.md), [contributing](CONTRIBUTING.md), and [security reporting](SECURITY.md). Third-party code retains its own license.
 
-Created by [David Arnal](https://davidarnal.tech/) · [torravia.com](https://torravia.com/)
+[torravia.com](https://torravia.com/)
