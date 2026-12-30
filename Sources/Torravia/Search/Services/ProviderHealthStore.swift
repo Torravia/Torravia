@@ -111,6 +111,13 @@ final class ProviderHealthStore: ObservableObject {
         states[site] = error.map { Self.failureState(for: $0) } ?? .online
     }
 
+    // Opening Search after a long-running session should show current results.
+    // Don't interrupt an in-flight check or poll while the pane stays open.
+    func checkIfStale() {
+        guard !isChecking, let lastCheckedAt, Date().timeIntervalSince(lastCheckedAt) >= 15 * 60 else { return }
+        checkAll()
+    }
+
     func checkAll(refreshCatalog: Bool = false) {
         checkTask?.cancel()
         isChecking = true

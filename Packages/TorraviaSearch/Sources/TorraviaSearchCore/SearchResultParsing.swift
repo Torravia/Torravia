@@ -105,9 +105,11 @@ public func decodeHTMLEntities(_ string: String) -> String {
 
 public func containsCloudflareBlock(in html: String) -> Bool {
     let lowercased = html.lowercased()
-    return lowercased.contains("just a moment") && lowercased.contains("cloudflare")
-        || lowercased.contains("__cf_chl")
-        || lowercased.contains("cf-browser-verification")
+    if lowercased.contains("__cf_chl") || lowercased.contains("cf-browser-verification") { return true }
+    // A normal listing may include both Cloudflare analytics and a script
+    // mentioning the challenge text. Only match the actual challenge title.
+    return lowercased.contains("cloudflare") && lowercased.contains("just a moment")
+        && lowercased.range(of: #"<title\b[^>]*>\s*just a moment[.…\s]*</title>"#, options: .regularExpression) != nil
 }
 
 public func buildProviderError(site: String, message: String) -> Error {

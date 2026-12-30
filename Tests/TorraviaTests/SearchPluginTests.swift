@@ -165,8 +165,8 @@ nonisolated private final class CatalogFixtureProtocol: URLProtocol, @unchecked 
         let prefs = SearchPreferencesStore(userDefaults: defaults, pluginStore: store)
         await store.refresh()
         let row = try #require(store.sites.first)
-        #expect(prefs.availableSites.count == 2)
-        #expect(prefs.enabledSites == [.academicTorrents])
+        #expect(prefs.availableSites == TorrentSearchSite.defaultOrder + [row])
+        #expect(prefs.enabledSites == TorrentSearchSite.defaultEnabled)
         prefs.set(row, enabled: true) // Cannot bypass code approval through preferences.
         #expect(!prefs.isEnabled(row))
         #expect(row.plugin?.isApproved == false)
@@ -189,14 +189,14 @@ nonisolated private final class CatalogFixtureProtocol: URLProtocol, @unchecked 
         await store.refresh()
         let site = try await store.activate(try #require(store.sites.first))
         prefs.set(site, enabled: true)
-        prefs.set(.academicTorrents, enabled: false)
+        for builtIn in TorrentSearchSite.defaultEnabled { prefs.set(builtIn, enabled: false) }
         #expect(site.plugin?.isApproved == true)
         #expect(CatalogFixtureProtocol.count(fixture.scriptURL) == 1)
         #expect(!FileManager.default.fileExists(atPath: marker.path))
         let restarted = fixture.store(directory: directory)
         #expect(SearchPreferencesStore(userDefaults: defaults, pluginStore: restarted).enabledSites == [site])
         prefs.resetToDefaults()
-        #expect(prefs.enabledSites == [.academicTorrents])
+        #expect(prefs.enabledSites == TorrentSearchSite.defaultEnabled)
         #expect(store.plugins.count == 1)
     }
 
@@ -212,19 +212,19 @@ nonisolated private final class CatalogFixtureProtocol: URLProtocol, @unchecked 
         await store.refresh()
         let first = try await store.activate(try #require(store.sites.first))
         prefs.set(first, enabled: true)
-        prefs.set(.academicTorrents, enabled: false)
+        for builtIn in TorrentSearchSite.defaultEnabled { prefs.set(builtIn, enabled: false) }
         let second = Fixture(data: script("print('new version')"))
         try store.acceptCatalog(JSONEncoder().encode(CommunityProviderCatalog(schemaVersion: 1, providers: [second.entry])))
         #expect(store.sites.first == first)
         #expect(store.sites.first?.plugin?.isApproved == false)
-        #expect(prefs.enabledSites == [.academicTorrents])
+        #expect(prefs.enabledSites == TorrentSearchSite.defaultEnabled)
         #expect(CatalogFixtureProtocol.count(second.scriptURL) == 0)
         let approved = try await store.activate(try #require(store.sites.first))
         prefs.set(approved, enabled: true)
-        prefs.set(.academicTorrents, enabled: false)
+        for builtIn in TorrentSearchSite.defaultEnabled { prefs.set(builtIn, enabled: false) }
         try store.acceptCatalog(JSONEncoder().encode(CommunityProviderCatalog(schemaVersion: 1, providers: [])))
-        #expect(prefs.enabledSites == [.academicTorrents])
-        #expect(prefs.availableSites == [.academicTorrents])
+        #expect(prefs.enabledSites == TorrentSearchSite.defaultEnabled)
+        #expect(prefs.availableSites == TorrentSearchSite.defaultOrder)
     }
 
     @Test func offlineAndMalformedCatalogKeepLastValidCacheAndAvoidRepeatFetches() async throws {
@@ -337,8 +337,8 @@ nonisolated private final class CatalogFixtureProtocol: URLProtocol, @unchecked 
         #expect(view.textView.string.contains("Fixture Research"))
         #expect(view.textView.string.contains("https://example.org/"))
         let switches = view.documentView.subviews.compactMap { $0 as? NSSwitch }
-        #expect(switches.count == 2)
-        #expect(switches.filter { $0.state == .on }.count == 1)
+        #expect(switches.count == TorrentSearchSite.defaultOrder.count + 1)
+        #expect(switches.filter { $0.state == .on }.count == TorrentSearchSite.defaultEnabled.count)
         #expect(buttons.allSatisfy { $0.frame.minX >= 0 && $0.frame.maxX <= 548 && $0.frame.width > 0 })
     }
 

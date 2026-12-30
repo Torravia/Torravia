@@ -38,6 +38,9 @@ struct NativeSettingsWindow: View {
             }
         }
         .frame(width: 600, height: selection == .general ? (appUpdater.isSupported ? 560 : 480) : 560)
+        .task(id: selection) {
+            if selection == .search { providerHealth.checkIfStale() }
+        }
         .textSelection(.disabled)
         .overlay {
             SettingsSelectionWindowBridge()

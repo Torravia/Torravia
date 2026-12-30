@@ -13,7 +13,7 @@ struct SearchAggregationTests {
             leechers: 1,
             sizeBytes: 100,
             magnetLink: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
-            source: "Bitsearch"
+            source: "Example Index"
         )
         let placeholder = TorrentItem(
             title: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
