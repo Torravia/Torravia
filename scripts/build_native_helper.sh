@@ -55,7 +55,17 @@ copy_dylib() {
   local dest="${FRAMEWORKS_DIR}/${dest_name}"
   cp -f "${src}" "${dest}"
   chmod u+w "${dest}"
-  remove_signature_if_present "${dest}"
+  # The dependency updater already normalizes both slices. Rewriting an
+  # unchanged ID can fail on older install_name_tool versions after stripping.
+  local architecture install_id
+  for architecture in arm64 x86_64; do
+    install_id="$(/usr/bin/otool -arch "${architecture}" -D "${dest}" | /usr/bin/tail -n 1)"
+    if [[ "${install_id}" != "@rpath/${dest_name}" ]]; then
+      remove_signature_if_present "${dest}"
+      /usr/bin/install_name_tool -id "@rpath/${dest_name}" "${dest}"
+      break
+    fi
+  done
 }
 
 LIBTORRENT_RUNTIME_NAME="libtorrent-rasterbar.dylib"
@@ -99,16 +109,13 @@ LIBCRYPTO_BASENAME="$(basename "${LIBCRYPTO_DYLIB}")"
 chmod u+w "${HELPER_OUTPUT}"
 remove_signature_if_present "${HELPER_OUTPUT}"
 
-/usr/bin/install_name_tool -id "@rpath/${LIBTORRENT_BASENAME}" "${FRAMEWORKS_DIR}/${LIBTORRENT_BASENAME}"
-/usr/bin/install_name_tool -id "@rpath/${LIBSSL_BASENAME}" "${FRAMEWORKS_DIR}/${LIBSSL_BASENAME}"
-/usr/bin/install_name_tool -id "@rpath/${LIBCRYPTO_BASENAME}" "${FRAMEWORKS_DIR}/${LIBCRYPTO_BASENAME}"
-
 rewrite_dependency_to_rpath() {
   local binary="$1"
   local dependency_name="$2"
   local dependency
   while IFS= read -r dependency; do
     if [[ "$(basename "${dependency}")" == "${dependency_name}" && "${dependency}" != "@rpath/${dependency_name}" ]]; then
+      remove_signature_if_present "${binary}"
       /usr/bin/install_name_tool -change "${dependency}" "@rpath/${dependency_name}" "${binary}"
     fi
   done < <(/usr/bin/otool -L "${binary}" | /usr/bin/tail -n +2 | /usr/bin/awk '{print $1}')
