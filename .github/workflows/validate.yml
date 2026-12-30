@@ -13,12 +13,15 @@ permissions:
   contents: read
 jobs:
   macos:
-    # Avoid the capacity-constrained arm64 queue. Both hosts verify the universal build.
-    runs-on: ${{ inputs.apple_silicon && 'macos-26' || 'macos-26-intel' }}
+    # Avoid the arm64 queue and macOS 26 Intel test-host hangs (actions/runner-images#14751).
+    runs-on: ${{ inputs.apple_silicon && 'macos-26' || 'macos-15-intel' }}
     timeout-minutes: 45
     env:
       GITHUB_TOKEN: ${{ github.token }}
     steps:
+      - name: Select Xcode 26 on macOS 15
+        if: runner.arch == 'X64'
+        run: echo "DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
