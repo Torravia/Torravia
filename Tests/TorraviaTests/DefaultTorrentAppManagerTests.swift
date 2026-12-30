@@ -1,11 +1,12 @@
 #if os(macOS)
 import Foundation
 import UniformTypeIdentifiers
-import XCTest
+import Testing
 @testable import Torravia
 
-final class DefaultTorrentAppManagerTests: XCTestCase {
-    func testSummaryTextReflectsBothHandlers() {
+@MainActor
+struct DefaultTorrentAppManagerTests {
+    @Test func summaryTextReflectsBothHandlers() {
         let torraviaURL = URL(fileURLWithPath: "/Applications/Torravia.app")
         let qbURL = URL(fileURLWithPath: "/Applications/qbittorrent.app")
 
@@ -14,9 +15,9 @@ final class DefaultTorrentAppManagerTests: XCTestCase {
             torrentFileHandlerURL: torraviaURL,
             currentAppURL: torraviaURL
         )
-        XCTAssertTrue(allDefault.isDefaultForAll)
-        XCTAssertEqual(
-            allDefault.summaryText,
+        #expect(allDefault.isDefaultForAll)
+        #expect(
+            allDefault.summaryText ==
             "Torravia is your default app for magnet links and .torrent files."
         )
 
@@ -25,11 +26,11 @@ final class DefaultTorrentAppManagerTests: XCTestCase {
             torrentFileHandlerURL: torraviaURL,
             currentAppURL: torraviaURL
         )
-        XCTAssertFalse(otherHandler.handlesMagnetLinks)
-        XCTAssertTrue(otherHandler.handlesTorrentFiles)
-        XCTAssertFalse(otherHandler.isDefaultForAll)
-        XCTAssertEqual(
-            otherHandler.summaryText,
+        #expect(!otherHandler.handlesMagnetLinks)
+        #expect(otherHandler.handlesTorrentFiles)
+        #expect(!otherHandler.isDefaultForAll)
+        #expect(
+            otherHandler.summaryText ==
             "Magnet links: qbittorrent · .torrent files: Torravia"
         )
 
@@ -38,29 +39,32 @@ final class DefaultTorrentAppManagerTests: XCTestCase {
             torrentFileHandlerURL: nil,
             currentAppURL: torraviaURL
         )
-        XCTAssertEqual(
-            unsetHandler.summaryText,
+        #expect(
+            unsetHandler.summaryText ==
             "Magnet links: Not set · .torrent files: Not set"
         )
     }
 
-    func testSetAsDefaultRegistersMagnetAndTorrentTypes() async throws {
+    @Test func setAsDefaultRegistersMagnetAndTorrentTypes() async throws {
         let appURL = URL(fileURLWithPath: "/Applications/Torravia.app")
-        final class Recorder: @unchecked Sendable {
+        actor Recorder {
             var schemes: [String] = []
             var types: [String] = []
+
+            func recordScheme(_ scheme: String) { schemes.append(scheme) }
+            func recordType(_ identifier: String) { types.append(identifier) }
         }
         let recorder = Recorder()
 
         let updated = try await DefaultTorrentAppManager.setAsDefault(
             appURL: appURL,
             registerScheme: { url, scheme in
-                XCTAssertEqual(url, appURL)
-                recorder.schemes.append(scheme)
+                #expect(url == appURL)
+                await recorder.recordScheme(scheme)
             },
             registerContentType: { url, contentType in
-                XCTAssertEqual(url, appURL)
-                recorder.types.append(contentType.identifier)
+                #expect(url == appURL)
+                await recorder.recordType(contentType.identifier)
             },
             statusProvider: { url in
                 DefaultTorrentAppStatus(
@@ -71,12 +75,14 @@ final class DefaultTorrentAppManagerTests: XCTestCase {
             }
         )
 
-        XCTAssertEqual(recorder.schemes, ["magnet"])
-        XCTAssertFalse(recorder.types.isEmpty)
-        XCTAssertTrue(updated.isDefaultForAll)
+        let schemes = await recorder.schemes
+        let types = await recorder.types
+        #expect(schemes == ["magnet"])
+        #expect(!types.isEmpty)
+        #expect(updated.isDefaultForAll)
     }
 
-    func testSetAsDefaultPropagatesMagnetRegistrationError() async {
+    @Test func setAsDefaultPropagatesMagnetRegistrationError() async {
         enum SampleError: Error { case denied }
         let appURL = URL(fileURLWithPath: "/Applications/Torravia.app")
 
@@ -93,11 +99,11 @@ final class DefaultTorrentAppManagerTests: XCTestCase {
                     )
                 }
             )
-            XCTFail("Expected magnet registration error to be thrown")
+            Issue.record("Expected magnet registration error to be thrown")
         } catch SampleError.denied {
             // Expected
         } catch {
-            XCTFail("Unexpected error: \(error)")
+            Issue.record("Unexpected error: \(error)")
         }
     }
 }
