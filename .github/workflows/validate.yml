@@ -4,11 +4,17 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      apple_silicon:
+        description: Run native tests on Apple silicon instead of Intel
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   macos:
-    runs-on: macos-26
+    # Avoid the capacity-constrained arm64 queue. Both hosts verify the universal build.
+    runs-on: ${{ inputs.apple_silicon && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 45
     env:
       GITHUB_TOKEN: ${{ github.token }}
