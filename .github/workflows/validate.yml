@@ -32,10 +32,20 @@ jobs:
         run: python3 scripts/update_libtorrent.py --refresh
       - name: Dependency updater tests
         run: python3 Tests/NativeTorrentHelper/DependencyUpdaterTests.py
+      - name: Prefetch pinned Sparkle binary
+        # Allow slow transfers on hosted runners. SwiftPM verifies the cached archive
+        # against the checksum in the pinned package manifest before extracting it.
+        run: |
+          lockfile=Torravia.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          version=$(jq -er '.pins[] | select(.identity == "sparkle") | .state.version' "$lockfile")
+          url="https://github.com/sparkle-project/Sparkle/releases/download/$version/Sparkle-for-Swift-Package-Manager.zip"
+          cache="$HOME/Library/Caches/org.swift.swiftpm/artifacts"
+          mkdir -p "$cache"
+          curl --fail --location --silent --show-error --max-time 180 "$url" -o "$cache/${url//[^a-zA-Z0-9]/_}"
       - name: Public app tests
         # The hosted runner can starve concurrent localhost integration tests.
-        run: xcodebuild test -project Torravia.xcodeproj -scheme Torravia -destination 'platform=macOS' -derivedDataPath .build/DerivedData -parallel-testing-enabled NO
+        run: xcodebuild test -project Torravia.xcodeproj -scheme Torravia -destination 'platform=macOS' -derivedDataPath .build/DerivedData -onlyUsePackageVersionsFromResolvedFile -parallel-testing-enabled NO
       - name: Build universal release
-        run: xcodebuild build -project Torravia.xcodeproj -scheme Torravia -configuration Release -destination 'platform=macOS' -derivedDataPath .build/DerivedData
+        run: xcodebuild build -project Torravia.xcodeproj -scheme Torravia -configuration Release -destination 'platform=macOS' -derivedDataPath .build/DerivedData -onlyUsePackageVersionsFromResolvedFile
       - name: Verify signatures and local transfers
         run: python3 Tests/NativeTorrentHelper/UniversalCompatibilityTests.py
