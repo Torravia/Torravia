@@ -74,12 +74,6 @@
                 <key>NSExceptionAllowsInsecureHTTPLoads</key>
                 <true/>
             </dict>
-            <!-- LinuxTracker publishes this public tracker over HTTP only. -->
-            <key>tracker.linuxtracker.org</key>
-            <dict>
-                <key>NSExceptionAllowsInsecureHTTPLoads</key>
-                <true/>
-            </dict>
         </dict>
     </dict>
     <key>SUFeedURL</key>
