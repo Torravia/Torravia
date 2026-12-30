@@ -340,39 +340,42 @@ extension DownloadsViewModel {
     func remoteDiagnosticsPayload(for download: Download) -> [String: Any] {
         let id = download.id
         let pieces = pieceAvailabilitySnapshots[id] ?? []
+        let downloadStats: [String: Any] = [
+            "speed": download.speedBytesPerSec,
+            "averageSpeed": download.averageSpeedBytesPerSec,
+            "peakSpeed": download.peakSpeedBytesPerSec,
+            "downloadedBytes": download.downloadedBytes,
+            "totalBytes": download.resolvedSizeBytes,
+            "etaSeconds": download.etaSeconds.map { $0 as Any } ?? NSNull()
+        ]
+        let networkStats: [String: Any] = [
+            "listenPort": networkStatus?.listenPort ?? 0,
+            "isListening": networkStatus?.isListening ?? false,
+            "listenState": networkStatus?.listenState ?? "unknown",
+            "dhtStatus": networkStatus?.dhtStatus ?? "unknown",
+            "dhtNodes": networkStatus?.dhtNodes ?? 0,
+            "trackerStatus": networkStatus?.trackerStatus ?? "unknown",
+            "trackerReplies": networkStatus?.trackerReplies ?? 0,
+            "trackerErrors": networkStatus?.trackerErrors ?? 0,
+            "alertsDropped": networkStatus?.alertsDropped ?? 0
+        ]
+        let pieceStats: [String: Any] = [
+            "values": pieces,
+            "availablePieces": pieces.filter { $0 > 0 }.count,
+            "pieceCount": pieces.count,
+            "refreshPending": pieces.isEmpty
+        ]
         return [
             "id": id.uuidString,
             "title": download.title,
-             "originalSearchTitle": download.originalSearchTitle ?? NSNull(),
+            "originalSearchTitle": download.originalSearchTitle ?? NSNull(),
             "status": download.status.rawValue,
             "progress": download.displayProgress,
-            "download": [
-                "speed": download.speedBytesPerSec,
-                "averageSpeed": download.averageSpeedBytesPerSec,
-                "peakSpeed": download.peakSpeedBytesPerSec,
-                "downloadedBytes": download.downloadedBytes,
-                "totalBytes": download.resolvedSizeBytes,
-                "etaSeconds": download.etaSeconds.map { $0 as Any } ?? NSNull()
-            ],
-            "network": [
-                "listenPort": networkStatus?.listenPort ?? 0,
-                "isListening": networkStatus?.isListening ?? false,
-                "listenState": networkStatus?.listenState ?? "unknown",
-                "dhtStatus": networkStatus?.dhtStatus ?? "unknown",
-                "dhtNodes": networkStatus?.dhtNodes ?? 0,
-                "trackerStatus": networkStatus?.trackerStatus ?? "unknown",
-                "trackerReplies": networkStatus?.trackerReplies ?? 0,
-                "trackerErrors": networkStatus?.trackerErrors ?? 0,
-                "alertsDropped": networkStatus?.alertsDropped ?? 0
-            ],
+            "download": downloadStats,
+            "network": networkStats,
             "peers": remotePeersPayload(for: id),
             "discovery": remoteDiscoveryPayload(for: id),
-            "pieces": [
-                "values": pieces,
-                "availablePieces": pieces.filter { $0 > 0 }.count,
-                "pieceCount": pieces.count,
-                "refreshPending": pieces.isEmpty
-            ],
+            "pieces": pieceStats,
             "inspection": remoteInspectionPayload(for: id)
         ]
     }
